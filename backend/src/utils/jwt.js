@@ -25,7 +25,8 @@ export function getAuthCookieOptions() {
   const isProduction = process.env.NODE_ENV === 'production';
   return {
     httpOnly: true,
-    sameSite: 'lax',
+    // Cross-site cookies (e.g. Vercel frontend -> Render backend) require SameSite=None + Secure
+    sameSite: isProduction ? 'none' : 'lax',
     secure: isProduction,
     path: '/',
     maxAge: TOKEN_TTL_MS,

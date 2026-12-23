@@ -6,9 +6,12 @@ import authRoutes from './routes/authRoutes.js';
 
 const app = express();
 
+// Required on Render / reverse proxies so express-rate-limit reads the real client IP
+app.set('trust proxy', 1);
+
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
   .split(',')
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 
 app.use(helmet());
@@ -16,12 +19,14 @@ app.use(
   cors({
     origin(origin, callback) {
       // Allow requests with no Origin header (e.g. curl, server-to-server, same-origin)
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
         return callback(null, true);
       }
-      return callback(null, false);
+      return callback(new Error('Not allowed by CORS'));
     },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
 app.use(express.json({ limit: '16kb' }));
@@ -42,6 +47,9 @@ app.use((req, res) => {
 
 // Global error handler
 app.use((err, _req, res, _next) => {
+  if (err?.message === 'Not allowed by CORS') {
+    return res.status(403).json({ message: 'Not allowed by CORS.' });
+  }
   if (err?.type === 'entity.parse.failed') {
     return res.status(400).json({ message: 'Invalid JSON request body.' });
   }
