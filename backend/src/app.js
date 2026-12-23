@@ -9,10 +9,18 @@ const app = express();
 // Required on Render / reverse proxies so express-rate-limit reads the real client IP
 app.set('trust proxy', 1);
 
-const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+const envOrigins = (process.env.CLIENT_URL || '')
   .split(',')
   .map((origin) => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean);
+
+const allowedOrigins = Array.from(
+  new Set([
+    'https://new-ecru-xi-77.vercel.app',
+    'http://localhost:5173',
+    ...envOrigins,
+  ])
+);
 
 app.use(helmet());
 app.use(
