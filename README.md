@@ -125,17 +125,64 @@ When deploying in production with `NODE_ENV=production`, cookies automatically s
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| `POST` | `/api/auth/signup` | Public | Creates user, hashes password, sets httpOnly JWT cookie |
-| `POST` | `/api/auth/login` | Public (rate limited) | Verifies credentials, sets httpOnly JWT cookie |
+| `POST` | `/api/auth/signup` | Public | Creates `USER` account (ignores client-supplied `role`), hashes password, sets httpOnly JWT cookie |
+| `POST` | `/api/auth/login` | Public (rate limited) | Verifies credentials, reads current role from MongoDB, sets httpOnly JWT cookie |
 | `POST` | `/api/auth/logout` | Public | Clears the auth cookie |
 | `POST` | `/api/auth/forgot-password` | Public (rate limited) | Emails a 15-minute single-use password reset link |
 | `POST` | `/api/auth/reset-password` | Public (rate limited) | Verifies reset token, updates bcrypt password, logs out all sessions |
-| `GET` | `/api/auth/me` | Protected | Returns the signed-in user |
+| `GET` | `/api/auth/me` | `authenticateToken` | Returns the signed-in user and current role from MongoDB |
+| `GET` | `/api/admin/overview` | `authenticateToken` + `requireAdmin` | Account counts and current admin info |
+| `GET` | `/api/admin/users` | `authenticateToken` + `requireAdmin` | Safe list of registered users |
+| `DELETE` | `/api/admin/users/:id` | `authenticateToken` + `requireAdmin` | Deletes a standard `USER` account (blocks deleting `ADMIN`) |
 | `GET` | `/api/health` | Public | Health check |
+
+## Role-Based Access Control (RBAC)
+
+- Roles are `ADMIN` and `USER` (default: `USER`).
+- Public registration always assigns `USER` and ignores any `role` field in the request body.
+- There is no HTTP endpoint for changing roles; users cannot promote themselves.
+- MongoDB enforces **at most one `ADMIN` account** via the `unique_single_admin` partial unique index.
+- Every protected request verifies the JWT and reads the user's **current** role directly from MongoDB (`authenticateToken` + `requireAdmin`).
+
+### Migrate Existing Users (one-time)
+
+Backfills any existing user missing a valid `role` field to `USER` and creates the `unique_single_admin` index:
+
+```bash
+cd backend
+npm run migrate-roles
+```
+
+### Promote One Existing Account to ADMIN
+
+1. Register the target account normally through `/signup`.
+2. Add `ADMIN_EMAIL` to `backend/.env` (or pass it in the shell):
+   ```env
+   ADMIN_EMAIL=your-admin-email@example.com
+   ```
+3. Run the promotion script:
+   ```bash
+   cd backend
+   npm run promote-admin
+   ```
+4. Log in with that account — it will redirect to `/admin`. Any previous session for that account is signed out automatically. Running the script again for the same email is a safe no-op; attempting to promote a second account is refused.
+
+## Deployment (Vercel + Render)
+
+- **Backend (Render Web Service):**
+  - Root Directory: `backend`
+  - Build Command: `npm install`
+  - Start Command: `npm start`
+  - Environment variables: `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL` (your Vercel URL), `EMAIL_USER`, `EMAIL_PASS`
+  - Production uses `SameSite=None; Secure` `httpOnly` cookies and `trust proxy: 1`.
+- **Frontend (Vercel):**
+  - Root Directory: `frontend`
+  - Environment variable: `VITE_API_URL` (your Render URL, no trailing slash and no `/api`)
+  - `frontend/vercel.json` handles SPA rewrites so refreshing `/admin`, `/dashboard`, `/login`, or `/reset-password?token=...` never 404s.
 
 ## Customizing for Your Project
 
 - **Name, tagline & logo mark**: edit `frontend/src/config/brand.js`
 - **Colors & feel**: edit CSS variables in `frontend/src/styles/theme.css`
-- **Add new authenticated pages**: create pages in `frontend/src/pages/` and nest their `<Route>` inside `<Route element={<ProtectedRoute />}>` in `frontend/src/App.jsx`
-- **Add new protected API endpoints**: mount a new router in `backend/src/app.js` and protect it with `requireAuth` from `backend/src/middleware/authMiddleware.js`
+- **Add new authenticated pages**: create pages in `frontend/src/pages/` and nest their `<Route>` inside `<Route element={<ProtectedRoute />}>` (or `allowedRoles={[ROLES.ADMIN]}` for admin-only pages) in `frontend/src/App.jsx`
+- **Add new protected API endpoints**: mount a new router in `backend/src/app.js` and protect it with `authenticateToken` (and `requireAdmin` for admin-only routes) from `backend/src/middleware/authMiddleware.js`

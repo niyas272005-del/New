@@ -3,6 +3,11 @@ import mongoose from 'mongoose';
 
 const SALT_ROUNDS = 12;
 
+export const ROLES = Object.freeze({
+  ADMIN: 'ADMIN',
+  USER: 'USER',
+});
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -26,6 +31,23 @@ const userSchema = new mongoose.Schema(
       minlength: [8, 'Password must be at least 8 characters long.'],
       select: false,
     },
+    role: {
+      type: String,
+      enum: {
+        values: Object.values(ROLES),
+        message: 'Role must be either ADMIN or USER.',
+      },
+      default: ROLES.USER,
+      required: true,
+    },
+    isPrimaryAdmin: {
+      type: Boolean,
+      default: false,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
     tokenVersion: {
       type: Number,
       default: 0,
@@ -46,6 +68,16 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+// Guarantee at most one designated primary admin while allowing authorized admins to manage other ADMIN accounts
+userSchema.index(
+  { isPrimaryAdmin: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { isPrimaryAdmin: true },
+    name: 'unique_primary_admin',
+  }
+);
+
 userSchema.pre('save', async function hashPassword() {
   if (!this.isModified('password')) {
     return;
@@ -62,7 +94,11 @@ userSchema.methods.toSafeObject = function toSafeObject() {
     id: this._id.toString(),
     name: this.name,
     email: this.email,
+    role: this.role === ROLES.ADMIN ? ROLES.ADMIN : ROLES.USER,
+    isPrimaryAdmin: Boolean(this.isPrimaryAdmin),
+    isActive: this.isActive !== false,
     createdAt: this.createdAt,
+    updatedAt: this.updatedAt,
   };
 };
 

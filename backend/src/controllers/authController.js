@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { User } from '../models/User.js';
+import { ROLES, User } from '../models/User.js';
 import { sendPasswordResetEmail } from '../utils/email.js';
 import { clearAuthCookie, setAuthCookie, signAuthToken } from '../utils/jwt.js';
 
@@ -54,8 +54,9 @@ export async function signup(req, res, next) {
       return res.status(409).json({ message: 'An account with this email is already registered.' });
     }
 
-    const user = await User.create({ name, email, password });
-    const token = signAuthToken(user._id.toString(), user.tokenVersion ?? 0);
+    // Always assign USER role and active status on public registration; ignore client-supplied values
+    const user = await User.create({ name, email, password, role: ROLES.USER, isActive: true });
+    const token = signAuthToken(user._id.toString(), user.tokenVersion ?? 0, ROLES.USER);
     setAuthCookie(res, token);
 
     return res.status(201).json({ user: user.toSafeObject() });
@@ -90,7 +91,16 @@ export async function login(req, res, next) {
       return res.status(401).json({ message: 'Wrong email or password.' });
     }
 
-    const token = signAuthToken(user._id.toString(), user.tokenVersion ?? 0);
+    if (user.isActive === false) {
+      clearAuthCookie(res);
+      return res.status(403).json({
+        code: 'ACCOUNT_DEACTIVATED',
+        message: 'Your account has been deactivated. Please contact the administrator.',
+      });
+    }
+
+    const currentRole = user.role === ROLES.ADMIN ? ROLES.ADMIN : ROLES.USER;
+    const token = signAuthToken(user._id.toString(), user.tokenVersion ?? 0, currentRole);
     setAuthCookie(res, token);
 
     return res.status(200).json({ user: user.toSafeObject() });

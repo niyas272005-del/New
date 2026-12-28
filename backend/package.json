@@ -7,7 +7,9 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "migrate-roles": "node scripts/migrateRoles.js",
+    "promote-admin": "node scripts/promoteAdmin.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

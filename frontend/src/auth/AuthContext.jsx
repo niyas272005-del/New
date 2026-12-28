@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { authApi } from './authApi';
+import { authApi, setAccountDeactivatedListener } from './authApi';
+import { ROLES } from './roles';
 
 const AuthContext = createContext(null);
 
@@ -24,6 +25,16 @@ export function AuthProvider({ children }) {
     } finally {
       setIsInitializing(false);
     }
+  }, []);
+
+  useEffect(() => {
+    setAccountDeactivatedListener((message) => {
+      setUser(null);
+      setSessionError(
+        message || 'Your account has been deactivated. Please contact the administrator.'
+      );
+    });
+    return () => setAccountDeactivatedListener(null);
   }, []);
 
   useEffect(() => {
@@ -55,9 +66,14 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const role = user?.role === ROLES.ADMIN ? ROLES.ADMIN : user ? ROLES.USER : null;
+
   const value = useMemo(
     () => ({
       user,
+      role,
+      isAdmin: role === ROLES.ADMIN,
+      isUser: role === ROLES.USER,
       isAuthenticated: Boolean(user),
       isInitializing,
       sessionError,
@@ -67,7 +83,7 @@ export function AuthProvider({ children }) {
       clearUser,
       checkSession,
     }),
-    [user, isInitializing, sessionError, login, signup, logout, clearUser, checkSession]
+    [user, role, isInitializing, sessionError, login, signup, logout, clearUser, checkSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

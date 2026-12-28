@@ -1,9 +1,10 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { Spinner } from './components/Spinner';
+import { getDefaultRouteForRole } from './roles';
 
 export function GuestRoute() {
-  const { isAuthenticated, isInitializing } = useAuth();
+  const { isAuthenticated, isInitializing, role } = useAuth();
 
   if (isInitializing) {
     return (
@@ -15,7 +16,7 @@ export function GuestRoute() {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={getDefaultRouteForRole(role)} replace />;
   }
 
   return <Outlet />;

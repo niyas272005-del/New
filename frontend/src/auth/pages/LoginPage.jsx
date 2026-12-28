@@ -5,6 +5,7 @@ import { useAuth } from '../AuthContext';
 import { AuthLayout } from '../components/AuthLayout';
 import { PasswordInput } from '../components/PasswordInput';
 import { Spinner } from '../components/Spinner';
+import { getDefaultRouteForRole } from '../roles';
 import { validateLogin } from '../validation';
 
 export function LoginPage() {
@@ -42,8 +43,8 @@ export function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      await login({ email: email.trim(), password });
-      navigate('/', { replace: true });
+      const loggedInUser = await login({ email: email.trim(), password });
+      navigate(getDefaultRouteForRole(loggedInUser?.role), { replace: true });
     } catch (err) {
       setFormError(err?.message || 'Unable to log in. Please try again.');
     } finally {

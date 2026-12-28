@@ -2,6 +2,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import adminRoutes from './routes/adminRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 
 const app = express();
@@ -47,6 +48,9 @@ app.get('/api/health', (_req, res) => {
 
 // Auth routes (kept separate so you can mount additional feature routes below)
 app.use('/api/auth', authRoutes);
+
+// Admin-only routes (protected by authenticateToken + requireAdmin)
+app.use('/api/admin', adminRoutes);
 
 // 404 handler for unknown API routes
 app.use((req, res) => {

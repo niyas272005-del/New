@@ -1,9 +1,10 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { Spinner } from './components/Spinner';
+import { getDefaultRouteForRole } from './roles';
 
-export function ProtectedRoute() {
-  const { isAuthenticated, isInitializing } = useAuth();
+export function ProtectedRoute({ allowedRoles }) {
+  const { isAuthenticated, isInitializing, role } = useAuth();
 
   if (isInitializing) {
     return (
@@ -16,6 +17,10 @@ export function ProtectedRoute() {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (Array.isArray(allowedRoles) && allowedRoles.length > 0 && !allowedRoles.includes(role)) {
+    return <Navigate to={getDefaultRouteForRole(role)} replace />;
   }
 
   return <Outlet />;

@@ -11,8 +11,8 @@ function getJwtSecret() {
   return secret;
 }
 
-export function signAuthToken(userId, tokenVersion = 0) {
-  return jwt.sign({ sub: userId, tv: tokenVersion }, getJwtSecret(), {
+export function signAuthToken(userId, tokenVersion = 0, role = 'USER') {
+  return jwt.sign({ sub: userId, tv: tokenVersion, role }, getJwtSecret(), {
     expiresIn: '7d',
   });
 }

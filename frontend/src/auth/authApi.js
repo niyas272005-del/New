@@ -4,14 +4,21 @@ export const SERVER_UNREACHABLE_MESSAGE =
   'Unable to reach the server. Please make sure the backend is running and try again.';
 
 export class ApiError extends Error {
-  constructor(message, status = 0) {
+  constructor(message, status = 0, code = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
   }
 }
 
-async function request(path, options = {}) {
+let accountDeactivatedListener = null;
+
+export function setAccountDeactivatedListener(listener) {
+  accountDeactivatedListener = listener;
+}
+
+export async function apiRequest(path, options = {}) {
   const url = `${API_BASE}${path}`;
   let response;
 
@@ -38,10 +45,19 @@ async function request(path, options = {}) {
       throw new ApiError(SERVER_UNREACHABLE_MESSAGE, response.status);
     }
 
-    throw new ApiError(
-      data?.message || 'Something went wrong. Please try again.',
-      response.status
-    );
+    const message = data?.message || 'Something went wrong. Please try again.';
+    const code = data?.code || null;
+
+    if (
+      response.status === 403 &&
+      code === 'ACCOUNT_DEACTIVATED' &&
+      path !== '/api/auth/login' &&
+      typeof accountDeactivatedListener === 'function'
+    ) {
+      accountDeactivatedListener(message);
+    }
+
+    throw new ApiError(message, response.status, code);
   }
 
   return data;
@@ -49,36 +65,36 @@ async function request(path, options = {}) {
 
 export const authApi = {
   getSession() {
-    return request('/api/auth/me', { method: 'GET' });
+    return apiRequest('/api/auth/me', { method: 'GET' });
   },
 
   login({ email, password }) {
-    return request('/api/auth/login', {
+    return apiRequest('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
   },
 
   signup({ name, email, password, confirmPassword }) {
-    return request('/api/auth/signup', {
+    return apiRequest('/api/auth/signup', {
       method: 'POST',
       body: JSON.stringify({ name, email, password, confirmPassword }),
     });
   },
 
   logout() {
-    return request('/api/auth/logout', { method: 'POST' });
+    return apiRequest('/api/auth/logout', { method: 'POST' });
   },
 
   forgotPassword({ email }) {
-    return request('/api/auth/forgot-password', {
+    return apiRequest('/api/auth/forgot-password', {
       method: 'POST',
       body: JSON.stringify({ email }),
     });
   },
 
   resetPassword({ token, password, confirmPassword }) {
-    return request('/api/auth/reset-password', {
+    return apiRequest('/api/auth/reset-password', {
       method: 'POST',
       body: JSON.stringify({ token, password, confirmPassword }),
     });

@@ -5,6 +5,7 @@ import { useAuth } from '../AuthContext';
 import { AuthLayout } from '../components/AuthLayout';
 import { PasswordInput } from '../components/PasswordInput';
 import { Spinner } from '../components/Spinner';
+import { getDefaultRouteForRole } from '../roles';
 import { validateSignup } from '../validation';
 
 export function SignupPage() {
@@ -35,13 +36,13 @@ export function SignupPage() {
 
     setIsSubmitting(true);
     try {
-      await signup({
+      const createdUser = await signup({
         name: name.trim(),
         email: email.trim(),
         password,
         confirmPassword,
       });
-      navigate('/', { replace: true });
+      navigate(getDefaultRouteForRole(createdUser?.role), { replace: true });
     } catch (err) {
       setFormError(err?.message || 'Unable to create your account. Please try again.');
     } finally {

@@ -7,7 +7,7 @@ import {
   resetPassword,
   signup,
 } from '../controllers/authController.js';
-import { requireAuth } from '../middleware/authMiddleware.js';
+import { authenticateToken } from '../middleware/authMiddleware.js';
 import {
   forgotPasswordRateLimiter,
   loginRateLimiter,
@@ -19,7 +19,7 @@ const router = Router();
 router.post('/signup', signup);
 router.post('/login', loginRateLimiter, login);
 router.post('/logout', logout);
-router.get('/me', requireAuth, getMe);
+router.get('/me', authenticateToken, getMe);
 router.post('/forgot-password', forgotPasswordRateLimiter, forgotPassword);
 router.post('/reset-password', resetPasswordRateLimiter, resetPassword);
 
